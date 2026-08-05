@@ -40,26 +40,83 @@
             align-items: center;
             justify-content: center;
             font-size: 5rem;
+            position: relative;
+            
+            /* ЖЕСТКО УБИРАЕМ СИНИЙ КВАДРАТ И ПОДСВЕТКУ ПРИ НАЖАТИИ */
+            -webkit-tap-highlight-color: transparent;
+            outline: none;
         }
         #coin:active {
             transform: scale(0.90);
+        }
+        
+        /* СТИЛИ ДЛЯ ВЫЛЕТАЮЩЕЙ ЦИФРЫ +1 */
+        .floating-text {
+            position: absolute;
+            font-size: 2rem;
+            font-weight: bold;
+            color: #ffd700;
+            pointer-events: none;
+            text-shadow: 0 0 10px rgba(255, 215, 0, 0.8);
+            animation: floatUp 0.6s ease-out forwards;
+            z-index: 100;
+        }
+
+        @keyframes floatUp {
+            0% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-100px) scale(0.8);
+            }
         }
     </style>
 </head>
 <body>
     <div id="score-container">💰 <span id="score">0</span></div>
-    <div id="coin" onclick="clickCoin()">⚡</div>
+    <div id="coin" onclick="clickCoin(event)">⚡</div>
+
     <script>
         const tg = window.Telegram.WebApp;
         if (tg.expand) { tg.expand(); }
         let clicks = 0;
-        function clickCoin() {
+
+        function clickCoin(event) {
             clicks++;
             document.getElementById('score').innerText = clicks;
+            
             if (tg.HapticFeedback) {
                 tg.HapticFeedback.impactOccurred('light');
             }
+
+            # АНИМАЦИЯ ВЫЛЕТА +1 С МЕСТА КЛИКА ПАЛЬЦА
+            createFloatingText(event);
+        }
+
+        function createFloatingText(event) {
+            const coin = document.getElementById('coin');
+            const text = document.createElement('div');
+            text.className = 'floating-text';
+            text.innerText = '+1';
+
+            # Считаем координаты клика относительно экрана телефона
+            const rect = coin.getBoundingClientRect();
+            const x = event.clientX - rect.left - 20;
+            const y = event.clientY - rect.top - 20;
+
+            text.style.left = `${x}px`;
+            text.style.top = `${y}px`;
+
+            coin.appendChild(text);
+
+            # Удаляем элемент после завершения анимации
+            setTimeout(() => {
+                text.remove();
+            }, 600);
         }
     </script>
 </body>
 </html>
+
