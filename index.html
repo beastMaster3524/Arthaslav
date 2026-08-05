@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Mega Clicker PRO</title>
     <script src="https://telegram.org"></script>
     <style>
@@ -21,6 +21,8 @@
             overflow: hidden;
             user-select: none;
             -webkit-user-select: none;
+            /* Отключаем любые жесты масштабирования для всего экрана */
+            touch-action: none;
         }
         #score-container {
             font-size: 3.5rem;
@@ -44,6 +46,8 @@
             font-size: 6rem;
             position: relative;
             -webkit-tap-highlight-color: transparent;
+            /* Мгновенная реакция на тапы без задержек */
+            touch-action: manipulation;
         }
         #coin:active { transform: scale(0.92); }
         
@@ -60,13 +64,13 @@
             100% { opacity: 0; transform: translateY(-100px) scale(0.8); }
         }
 
-        /* ИНТЕРФЕЙС ЭНЕРГИИ И МАГАЗИНА */
         #ui-bottom {
             width: 85%;
             display: flex;
             flex-direction: column;
             gap: 15px;
             align-items: center;
+            touch-action: manipulation;
         }
         .energy-box {
             width: 100%;
@@ -101,6 +105,7 @@
             cursor: pointer;
             box-shadow: 0 4px 15px rgba(255, 85, 0, 0.3);
             -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
         }
     </style>
 </head>
@@ -108,19 +113,19 @@
 
     <div id="score-container">💰 <span id="score">0</span></div>
     
-    <div id="coin" onclick="clickCoin(event)">⚡</div>
+    <!-- Используем onpointerdown вместо onclick для максимально быстрого срабатывания на телефонах -->
+    <div id="coin" onpointerdown="clickCoin(event)">⚡</div>
 
     <div id="ui-bottom">
         <div class="energy-box">⚡ Энергия: <span id="energy-text">100/100</span></div>
         <div class="progress-bar"><div id="energy-fill"></div></div>
-        <button class="shop-btn" onclick="buyUpgrade()">🛒 Купить Мультитап (+1 к клику) | Цена: <span id="shop-cost">50</span></button>
+        <button class="shop-btn" onpointerdown="buyUpgrade()">🛒 Купить Мультитап (+1 к клику) | Цена: <span id="shop-cost">50</span></button>
     </div>
 
     <script>
         const tg = window.Telegram.WebApp;
         if (tg.expand) tg.expand();
 
-        // ИГРОВЫЕ ПЕРЕМЕННЫЕ
         let score = 0;
         let energy = 100;
         let maxEnergy = 100;
@@ -128,17 +133,17 @@
         let upgradeCost = 50;
 
         function clickCoin(event) {
+            // Предотвращаем стандартное поведение браузера (зум/выделение)
+            if (event) event.preventDefault();
+
             if (energy < clickPower) {
                 if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
-                alert("Недостаточно энергии! Подожди восстановления.");
                 return;
             }
 
-            // Логика клика
             score += clickPower;
             energy -= clickPower;
             
-            // Обновляем визуальную часть
             document.getElementById('score').innerText = score;
             updateEnergyUI();
             
@@ -150,7 +155,7 @@
             if (score >= upgradeCost) {
                 score -= upgradeCost;
                 clickPower += 1;
-                upgradeCost = Math.round(upgradeCost * 2.5); // Цена растет в 2.5 раза
+                upgradeCost = Math.round(upgradeCost * 2.5);
                 
                 document.getElementById('score').innerText = score;
                 document.getElementById('shop-cost').innerText = upgradeCost;
@@ -158,7 +163,6 @@
                 if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
             } else {
                 if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
-                alert("Не хватает монет для улучшения!");
             }
         }
 
@@ -175,8 +179,13 @@
             text.innerText = value;
 
             const rect = coin.getBoundingClientRect();
-            const x = event.clientX - rect.left - 20;
-            const y = event.clientY - rect.top - 20;
+            
+            // Защита на случай, если координаты клика не определились
+            let clientX = event ? event.clientX : rect.left + rect.width / 2;
+            let clientY = event ? event.clientY : rect.top + rect.height / 2;
+
+            const x = clientX - rect.left - 20;
+            const y = clientY - rect.top - 20;
 
             text.style.left = `${x}px`;
             text.style.top = `${y}px`;
@@ -185,7 +194,6 @@
             setTimeout(() => { text.remove(); }, 500);
         }
 
-        // АВТО-ВОССТАНОВЛЕНИЕ ЭНЕРГИИ РАЗ В СЕКУНДУ
         setInterval(() => {
             if (energy < maxEnergy) {
                 energy = Math.min(maxEnergy, energy + 2);
