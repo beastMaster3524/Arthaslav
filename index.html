@@ -3,105 +3,177 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Mega Clicker</title>
+    <title>Mega Clicker PRO</title>
     <script src="https://telegram.org"></script>
     <style>
         body {
-            background: radial-gradient(circle at center, #1e1e38 0%, #0d0d13 100%);
+            background: radial-gradient(circle at center, #151528 0%, #07070a 100%);
             color: white;
-            font-family: Arial, sans-serif;
+            font-family: 'Segoe UI', Arial, sans-serif;
             display: flex;
             flex-direction: column;
             align-items: center;
-            justify-content: center;
+            justify-content: space-between;
             height: 100vh;
             margin: 0;
+            padding: 30px 0;
+            box-sizing: border-box;
             overflow: hidden;
             user-select: none;
             -webkit-user-select: none;
         }
         #score-container {
-            font-size: 3rem;
-            font-weight: 800;
-            margin-bottom: 40px;
-            color: #00f2fe;
-            text-shadow: 0 0 20px rgba(0, 242, 254, 0.6);
+            font-size: 3.5rem;
+            font-weight: 900;
+            color: #ffd700;
+            text-shadow: 0 0 25px rgba(255, 215, 0, 0.4);
+            margin-top: 20px;
         }
         #coin {
-            width: 230px;
-            height: 230px;
-            background: radial-gradient(circle, #ffd700 0%, #ff8c00 100%);
+            width: 240px;
+            height: 240px;
+            background: radial-gradient(circle, #ffea70 0%, #d48400 100%);
             border-radius: 50%;
-            box-shadow: 0 0 40px rgba(255, 140, 0, 0.7), inset 0 0 20px rgba(255, 255, 255, 0.6);
+            box-shadow: 0 0 50px rgba(212, 132, 0, 0.6), inset 0 0 20px rgba(255, 255, 255, 0.8);
             cursor: pointer;
             transition: transform 0.05s ease-in-out;
-            border: 6px solid #fff;
+            border: 8px solid #fff;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 5rem;
+            font-size: 6rem;
             position: relative;
-            
-            /* УБИРАЕМ СИНИЙ КВАДРАТ И ПОДСВЕТКУ ПРИ НАЖАТИИ */
             -webkit-tap-highlight-color: transparent;
-            outline: none;
         }
-        #coin:active {
-            transform: scale(0.90);
-        }
+        #coin:active { transform: scale(0.92); }
         
-        /* СТИЛИ ДЛЯ ВЫЛЕТАЮЩЕЙ ЦИФРЫ +1 */
         .floating-text {
             position: absolute;
             font-size: 2.5rem;
             font-weight: bold;
-            color: #ffd700;
-            pointer-events: none;
-            text-shadow: 0 0 10px rgba(255, 215, 0, 0.8);
-            animation: floatUp 0.6s ease-out forwards;
-            z-index: 100;
+            color: #00f2fe;
+            text-shadow: 0 0 10px #00f2fe;
+            animation: floatUp 0.5s ease-out forwards;
+        }
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-100px) scale(0.8); }
         }
 
-        @keyframes floatUp {
-            0% {
-                opacity: 1;
-                transform: translateY(0) scale(1);
-            }
-            100% {
-                opacity: 0;
-                transform: translateY(-120px) scale(0.8);
-            }
+        /* ИНТЕРФЕЙС ЭНЕРГИИ И МАГАЗИНА */
+        #ui-bottom {
+            width: 85%;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            align-items: center;
+        }
+        .energy-box {
+            width: 100%;
+            text-align: left;
+            font-size: 1.2rem;
+            color: #00f2fe;
+            font-weight: bold;
+        }
+        .progress-bar {
+            width: 100%;
+            height: 12px;
+            background: #22223b;
+            border-radius: 6px;
+            overflow: hidden;
+            border: 1px solid #00f2fe;
+        }
+        #energy-fill {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #00f2fe, #4facfe);
+            transition: width 0.1s linear;
+        }
+        .shop-btn {
+            width: 100%;
+            background: linear-gradient(135deg, #ff9900, #ff5500);
+            border: none;
+            padding: 15px;
+            color: white;
+            font-size: 1.1rem;
+            font-weight: bold;
+            border-radius: 12px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(255, 85, 0, 0.3);
+            -webkit-tap-highlight-color: transparent;
         }
     </style>
 </head>
 <body>
+
     <div id="score-container">💰 <span id="score">0</span></div>
+    
     <div id="coin" onclick="clickCoin(event)">⚡</div>
+
+    <div id="ui-bottom">
+        <div class="energy-box">⚡ Энергия: <span id="energy-text">100/100</span></div>
+        <div class="progress-bar"><div id="energy-fill"></div></div>
+        <button class="shop-btn" onclick="buyUpgrade()">🛒 Купить Мультитап (+1 к клику) | Цена: <span id="shop-cost">50</span></button>
+    </div>
 
     <script>
         const tg = window.Telegram.WebApp;
-        if (tg.expand) { tg.expand(); }
-        let clicks = 0;
+        if (tg.expand) tg.expand();
+
+        // ИГРОВЫЕ ПЕРЕМЕННЫЕ
+        let score = 0;
+        let energy = 100;
+        let maxEnergy = 100;
+        let clickPower = 1;
+        let upgradeCost = 50;
 
         function clickCoin(event) {
-            clicks++;
-            document.getElementById('score').innerText = clicks;
-            
-            if (tg.HapticFeedback) {
-                tg.HapticFeedback.impactOccurred('light');
+            if (energy < clickPower) {
+                if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+                alert("Недостаточно энергии! Подожди восстановления.");
+                return;
             }
 
-            // АНИМАЦИЯ ВЫЛЕТА +1 С МЕСТА КЛИКА ПАЛЬЦА
-            createFloatingText(event);
+            // Логика клика
+            score += clickPower;
+            energy -= clickPower;
+            
+            // Обновляем визуальную часть
+            document.getElementById('score').innerText = score;
+            updateEnergyUI();
+            
+            if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
+            createFloatingText(event, `+${clickPower}`);
         }
 
-        function createFloatingText(event) {
+        function buyUpgrade() {
+            if (score >= upgradeCost) {
+                score -= upgradeCost;
+                clickPower += 1;
+                upgradeCost = Math.round(upgradeCost * 2.5); // Цена растет в 2.5 раза
+                
+                document.getElementById('score').innerText = score;
+                document.getElementById('shop-cost').innerText = upgradeCost;
+                
+                if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+            } else {
+                if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+                alert("Не хватает монет для улучшения!");
+            }
+        }
+
+        function updateEnergyUI() {
+            document.getElementById('energy-text').innerText = `${energy}/${maxEnergy}`;
+            const percentage = (energy / maxEnergy) * 100;
+            document.getElementById('energy-fill').style.width = `${percentage}%`;
+        }
+
+        function createFloatingText(event, value) {
             const coin = document.getElementById('coin');
             const text = document.createElement('div');
             text.className = 'floating-text';
-            text.innerText = '+1';
+            text.innerText = value;
 
-            // Считаем координаты клика относительно экрана телефона
             const rect = coin.getBoundingClientRect();
             const x = event.clientX - rect.left - 20;
             const y = event.clientY - rect.top - 20;
@@ -110,12 +182,16 @@
             text.style.top = `${y}px`;
 
             coin.appendChild(text);
-
-            // Удаляем элемент после завершения анимации
-            setTimeout(() => {
-                text.remove();
-            }, 600);
+            setTimeout(() => { text.remove(); }, 500);
         }
+
+        // АВТО-ВОССТАНОВЛЕНИЕ ЭНЕРГИИ РАЗ В СЕКУНДУ
+        setInterval(() => {
+            if (energy < maxEnergy) {
+                energy = Math.min(maxEnergy, energy + 2);
+                updateEnergyUI();
+            }
+        }, 1000);
     </script>
 </body>
 </html>
